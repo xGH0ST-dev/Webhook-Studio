@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Discord Webhook Sender</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #000;
+        }
+
+        #bg-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+        }
+
+        .glass-panel {
+            background: rgba(10, 10, 10, 0.5);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(192, 132, 252, 0.2);
+            animation: fadeInUp 0.8s ease-out;
+        }
+        
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .input-glow-group:focus-within {
+            border-color: #a78bfa;
+            box-shadow: 0 0 0 2px rgba(167, 139, 250, 0.2);
+        }
+
+        .dynamic-item {
+            animation: slideIn 0.4s ease-out;
+        }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-15px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .btn-animated {
+            transition: all 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            transform: translateY(0);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2), 0 0 0 0 rgba(167, 139, 250, 0.4);
+        }
+        .btn-animated:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3), 0 0 20px 4px rgba(167, 139, 250, 0.4);
+        }
+        .btn-animated:active {
+            transform: translateY(1px) scale(0.98);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3), 0 0 10px 2px rgba(167, 139, 250, 0.3);
+        }
+        
+        /* Accordion Styles */
+        details > summary {
+            list-style: none;
+            cursor: pointer;
+        }
+        details > summary::-webkit-details-marker {
+            display: none;
+        }
+        details .accordion-arrow {
+            transition: transform 0.2s ease-in-out;
+        }
+        details[open] .accordion-arrow {
+            transform: rotate(90deg);
+        }
+        
+        /* AI Modal */
+        #ai-modal-backdrop {
+            transition: opacity 0.3s ease-in-out;
+        }
+        #ai-modal {
+            transition: transform 0.3s ease-in-out, opacity 0.3s ease-in-out;
+        }
+
+    </style>
+</head>
+<body class="bg-black text-gray-300 antialiased">
+    <canvas id="bg-canvas"></canvas>
+
+    <div class="container mx-auto max-w-4xl p-4 sm:p-6 lg:p-8">
+        <header class="text-center mb-10 relative">
+            <h1 class="text-5xl font-bold text-white tracking-tight" style="text-shadow: 0 0 20px rgba(192, 132, 252, 0.5);">Webhook Studio</h1>
+            <p class="text-gray-500 mt-3 max-w-2xl mx-auto">Craft, dispatch, and manage your Discord messages with a powerful and elegant interface.</p>
+        </header>
+
+        <main class="space-y-8">
+
+            <!-- Webhook URL Section -->
+            <section class="glass-panel p-6 rounded-2xl">
+                <h2 class="text-xl font-semibold mb-4 text-white flex items-center gap-3">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-purple-400"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.72"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.72-1.72"></path></svg>
+                    Destination
+                </h2>
+                <div class="input-glow-group bg-black/30 rounded-lg border border-white/10 transition-all duration-300">
+                    <label for="webhook-url" class="sr-only">Webhook URL</label>
+                    <input type="url" id="webhook-url" placeholder="Paste your Discord webhook URL here" class="bg-transparent w-full text-white rounded-lg p-3 focus:outline-none">
+                </div>
+            </section>
+            
+            <!-- Main Message Content -->
+            <section class="glass-panel p-6 rounded-2xl">
+                <h2 class="text-xl font-semibold mb-4 text-white">Message Content</h2>
+                <div class="input-glow-group bg-black/30 rounded-lg border border-white/10 transition-all duration-300">
+                    <label for="message-content" class="sr-only">Main Message (Optional)</label>
+                    <textarea id="message-content" placeholder="Add a simple text message here (optional)..." rows="3" class="bg-transparent w-full text-white rounded-lg p-3 focus:outline-none"></textarea>
+                </div>
+            </section>
+
+            <!-- Embed Builder Section -->
+            <section class="glass-panel p-6 rounded-2xl">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold text-white flex items-center gap-3">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-purple-400"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
+                        Embed Builder
+                    </h2>
+                    <button id="ai-write-btn" class="bg-purple-600/20 hover:bg-purple-600/40 border border-purple-400/50 text-purple-300 font-semibold py-2 px-4 rounded-lg transition duration-200 flex items-center gap-2 text-sm">
+                        ✨ Create with AI
+                    </button>
+                </div>
+                <div class="space-y-6 bg-black/20 p-4 rounded-lg border border-white/10">
+                    <!-- Main Embed Details -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="input-glow-group bg-black/30 rounded-lg border border-white/10 transition-all duration-300">
+                            <input type="text" id="embed-title" placeholder="Embed Title" class="w-full bg-transparent p-3 focus:outline-none text-white">
+                        </div>
+                        <div class="input-glow-group bg-black/30 rounded-lg border border-white/10 transition-all duration-300 flex items-center p-1">
+                             <input type="color" id="embed-color" value="#7c3aed" class="w-full h-10 bg-transparent border-none cursor-pointer">
+                        </div>
+                        <div class="md:col-span-2">
+                             <div class="input-glow-group bg-black/30 rounded-lg border border-white/10 transition-all duration-300">
+                                <textarea id="embed-description" placeholder="Description (Markdown supported)" rows="5" class="w-full bg-transparent p-3 focus:outline-none text-white"></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Accordion for Optional Details -->
+                    <div class="space-y-2">
+                        <details class="border-t border-white/10 pt-4">
+                            <summary class="font-semibold text-gray-300 flex justify-between items-center py-2">
+                                <span class="flex items-center gap-2">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                                    Author
+                                </span>
+                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="accordion-arrow"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                            </summary>
+                            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 pt-2">
+                                <input type="text" id="embed-author-name" placeholder="Name" class="w-full bg-black/30 p-2 rounded-md border border-white/10 focus:outline-none focus:ring-2 focus:ring-purple-400 text-white">
+                                <input type="url" id="embed-author-url" placeholder="URL" class="w-full bg-black/30 p-2 rounded-md border border-white/10 focus:outline-none focus:ring-2 focus:ring-purple-400 text-white">
+                                <input type="url" id="embed-author-icon" placeholder="Icon URL" class="w-full bg-black/30 p-2 rounded-md border border-white/10 focus:outline-none focus:ring-2 focus:ring-purple-400 text-white">
+                            </div>
+                        </details>
+                        <details class="border-t border-white/10 pt-4">
+                             <summary class="font-semibold text-gray-300 flex justify-between items-center py-2">
+                                <span class="flex items-center gap-2">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                                    Images
+                                </span>
+                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="accordion-arrow"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                            </summary>
+                            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2">
+                                <input type="url" id="embed-image-url" placeholder="Main Image URL" class="w-full bg-black/30 p-2 rounded-md border border-white/10 focus:outline-none focus:ring-2 focus:ring-purple-400 text-white">
+                                <input type="url" id="embed-thumbnail-url" placeholder="Thumbnail URL" class="w-full bg-black/30 p-2 rounded-md border border-white/10 focus:outline-none focus:ring-2 focus:ring-purple-400 text-white">
+                            </div>
+                        </details>
+                        <details class="border-t border-white/10 pt-4">
+                            <summary class="font-semibold text-gray-300 flex justify-between items-center py-2">
+                                <span class="flex items-center gap-2">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+                                    Footer
+                                </span>
+                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="accordion-arrow"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                            </summary>
+                            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2">
+                                <input type="text" id="embed-footer-text" placeholder="Text" class="w-full bg-black/30 p-2 rounded-md border border-white/10 focus:outline-none focus:ring-2 focus:ring-purple-400 text-white">
+                                <input type="url" id="embed-footer-icon" placeholder="Icon URL" class="w-full bg-black/30 p-2 rounded-md border border-white/10 focus:outline-none focus:ring-2 focus:ring-purple-400 text-white">
+                            </div>
+                        </details>
+                        <details class="border-t border-white/10 pt-4">
+                            <summary class="font-semibold text-gray-300 flex justify-between items-center py-2">
+                                <span class="flex items-center gap-2">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+                                    Embed Fields
+                                </span>
+                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="accordion-arrow"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                            </summary>
+                            <div id="embed-fields-container" class="space-y-4 pt-2"></div>
+                            <button id="add-field-btn" class="mt-4 bg-white/5 hover:bg-white/10 border border-white/10 text-white font-semibold py-2 px-4 rounded-lg transition duration-200 flex items-center gap-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                                Add Field
+                            </button>
+                        </details>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Action Section -->
+            <section class="glass-panel p-6 rounded-2xl">
+                <h2 class="text-xl font-semibold mb-4 text-white text-center">Dispatch</h2>
+                <div class="bg-black/20 p-4 rounded-lg border border-white/10">
+                    <label for="message-id" class="block mb-2 font-medium text-gray-400">Message ID (for editing)</label>
+                    <input type="text" id="message-id" placeholder="Enter message ID to edit" class="w-full bg-black/30 border border-white/10 text-white rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-purple-400">
+                    <p class="text-xs text-gray-500 mt-2">After sending a new message, its ID will appear here.</p>
+                </div>
+                <div class="flex flex-col sm:flex-row justify-center items-center gap-4 mt-6">
+                    <button id="send-btn" class="btn-animated w-full sm:w-auto bg-purple-600 hover:bg-purple-500 text-white font-bold py-3 px-8 rounded-lg text-lg flex items-center justify-center gap-2">
+                        Send New
+                    </button>
+                    <button id="update-btn" class="btn-animated w-full sm:w-auto bg-transparent border border-purple-400/50 text-purple-300 hover:bg-purple-400/10 hover:border-purple-400/80 font-bold py-3 px-8 rounded-lg text-lg flex items-center justify-center gap-2">
+                        Update Existing
+                    </button>
+                </div>
+                <p id="status-message" class="mt-4 text-sm h-5 text-center font-medium flex items-center justify-center gap-2"></p>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- AI Prompt Modal -->
+    <div id="ai-modal-backdrop" class="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50 opacity-0 pointer-events-none">
+        <div id="ai-modal" class="glass-panel p-6 rounded-2xl w-full max-w-md transform scale-95 opacity-0">
+            <h3 class="text-lg font-bold text-white mb-4">✨ Create Embed with AI</h3>
+            <p class="text-gray-400 mb-4 text-sm">Describe the embed you want to create. The AI will generate the title, description, and even suggest fields and images based on your prompt.</p>
+            <textarea id="ai-prompt-input" rows="4" class="w-full bg-black/30 border border-white/10 text-white rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-purple-400" placeholder="e.g., Announce a game night for Valorant this Friday at 8 PM, use a cool Valorant image..."></textarea>
+            <div class="flex justify-end gap-2 mt-4">
+                <button id="ai-modal-cancel" class="bg-transparent border border-gray-600 text-gray-300 hover:bg-gray-800 font-bold py-2 px-4 rounded-lg transition">Cancel</button>
+                <button id="ai-modal-generate" class="bg-purple-600 hover:bg-purple-500 text-white font-bold py-2 px-4 rounded-lg transition">Generate</button>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        // --- UI Logic ---
+        document.addEventListener('DOMContentLoaded', () => {
+            const webhookUrlInput = document.getElementById('webhook-url');
+            const messageContentInput = document.getElementById('message-content');
+            const messageIdInput = document.getElementById('message-id');
+            const embedTitleInput = document.getElementById('embed-title');
+            const embedDescriptionInput = document.getElementById('embed-description');
+            const embedColorInput = document.getElementById('embed-color');
+            const embedAuthorNameInput = document.getElementById('embed-author-name');
+            const embedAuthorUrlInput = document.getElementById('embed-author-url');
+            const embedAuthorIconInput = document.getElementById('embed-author-icon');
+            const embedImageUrlInput = document.getElementById('embed-image-url');
+            const embedThumbnailUrlInput = document.getElementById('embed-thumbnail-url');
+            const embedFooterTextInput = document.getElementById('embed-footer-text');
+            const embedFooterIconInput = document.getElementById('embed-footer-icon');
+            const embedFieldsContainer = document.getElementById('embed-fields-container');
+            const addFieldBtn = document.getElementById('add-field-btn');
+            const sendBtn = document.getElementById('send-btn');
+            const updateBtn = document.getElementById('update-btn');
+            const statusMessage = document.getElementById('status-message');
+            // AI Elements
+            const aiWriteBtn = document.getElementById('ai-write-btn');
+            const aiModalBackdrop = document.getElementById('ai-modal-backdrop');
+            const aiModal = document.getElementById('ai-modal');
+            const aiPromptInput = document.getElementById('ai-prompt-input');
+            const aiModalCancel = document.getElementById('ai-modal-cancel');
+            const aiModalGenerate = document.getElementById('ai-modal-generate');
+
+            const loadingSpinner = `<svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>`;
+            
+            // --- Event Listeners ---
+            addFieldBtn.addEventListener('click', () => addEmbedField());
+            sendBtn.addEventListener('click', sendNewMessage);
+            updateBtn.addEventListener('click', updateExistingMessage);
+            aiWriteBtn.addEventListener('click', openAiModal);
+            aiModalCancel.addEventListener('click', closeAiModal);
+            aiModalBackdrop.addEventListener('click', closeAiModal);
+            aiModal.addEventListener('click', (e) => e.stopPropagation());
+            aiModalGenerate.addEventListener('click', handleAiGenerate);
+
+            // --- Gemini API Functions ---
+
+            async function fetchWithRetry(url, options, retries = 3, delay = 1000) {
+                try {
+                    return await fetch(url, options);
+                } catch (err) {
+                    if (retries > 0) {
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        return fetchWithRetry(url, options, retries - 1, delay * 2);
+                    }
+                    throw err;
+                }
+            }
+            
+            async function callGeminiForEmbedJson(prompt) {
+                const apiKey = "AIzaSyAF9L6HkJfoYLjgOvEDjOUV6kkYyY20vsw";
+                // Using the Gemini Flash model as requested.
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+                
+                const fullPrompt = `You are an expert Discord message creator. Based on the user's request, generate a complete JSON object for a Discord embed. The user's request is: "${prompt}".
+
+                Your task is to:
+                1.  Create a concise, engaging title.
+                2.  Write a well-formatted description using Markdown (bold, italics, lists, etc.).
+                3.  If the prompt mentions something visual (like a game, a theme, or a character), find and include a relevant 'image_url'.
+                4.  If the prompt includes details like date, time, location, or other key info, create relevant 'fields' for them.
+                5.  If appropriate, add a short, helpful 'footer_text'.
+                6.  Do NOT include any conversational text or preamble in your response. Only output the raw JSON.
+                7.  IMPORTANT: Ensure all string values in the JSON are properly escaped. Newlines must be represented as \\n and double quotes as \\". This is critical for creating a valid JSON string.`;
+
+                const payload = {
+                    contents: [{ parts: [{ text: fullPrompt }] }],
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        responseSchema: {
+                            type: "OBJECT",
+                            properties: {
+                                "title": { "type": "STRING" },
+                                "description": { "type": "STRING" },
+                                "image_url": { "type": "STRING" },
+                                "footer_text": { "type": "STRING" },
+                                "fields": {
+                                    "type": "ARRAY",
+                                    "items": {
+                                        "type": "OBJECT",
+                                        "properties": {
+                                            "name": { "type": "STRING" },
+                                            "value": { "type": "STRING" }
+                                        },
+                                        "required": ["name", "value"]
+                                    }
+                                }
+                            },
+                        }
+                    }
+                };
+
+                const response = await fetchWithRetry(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`API request failed with status ${response.status}`);
+                }
+
+                const result = await response.json();
+                const jsonText = result.candidates[0].content.parts[0].text;
+                return JSON.parse(jsonText);
+            }
+
+            // --- AI Feature Handlers ---
+
+            function openAiModal() {
+                aiModalBackdrop.classList.remove('opacity-0', 'pointer-events-none');
+                aiModal.classList.remove('scale-95', 'opacity-0');
+            }
+
+            function closeAiModal() {
+                aiModalBackdrop.classList.add('opacity-0', 'pointer-events-none');
+                aiModal.classList.add('scale-95', 'opacity-0');
+            }
+
+            async function handleAiGenerate() {
+                const userPrompt = aiPromptInput.value.trim();
+                if (!userPrompt) {
+                    showStatus('Please enter a topic for the AI.', 'error');
+                    return;
+                }
+                
+                toggleButtons(true, aiModalGenerate, 'Generating', loadingSpinner);
+                showStatus('Generating with AI...', 'loading');
+
+                try {
+                    const embedData = await callGeminiForEmbedJson(userPrompt);
+                    
+                    embedFieldsContainer.innerHTML = '';
+
+                    if(embedData.title) embedTitleInput.value = embedData.title;
+                    if(embedData.description) embedDescriptionInput.value = embedData.description;
+                    if(embedData.image_url) embedImageUrlInput.value = embedData.image_url;
+                    if(embedData.footer_text) embedFooterTextInput.value = embedData.footer_text;
+                    if(embedData.fields && embedData.fields.length > 0) {
+                        embedData.fields.forEach(field => addEmbedField(field.name, field.value));
+                    }
+
+                    showStatus('AI generation complete!', 'success');
+                    
+                    aiModalGenerate.classList.remove('bg-purple-600', 'hover:bg-purple-500');
+                    aiModalGenerate.classList.add('bg-green-600');
+                    aiModalGenerate.innerHTML = `✓ Success`;
+
+                    await new Promise(resolve => setTimeout(resolve, 1500));
+                    closeAiModal();
+
+                } catch (error) {
+                    console.error("Gemini API Error:", error);
+                    showStatus('Failed to generate embed. See console for details.', 'error');
+                } finally {
+                    toggleButtons(false, aiModalGenerate, 'Generate');
+                    aiModalGenerate.classList.add('bg-purple-600', 'hover:bg-purple-500');
+                    aiModalGenerate.classList.remove('bg-green-600');
+                    aiPromptInput.value = '';
+                }
+            }
+
+            // --- Core UI Functions ---
+
+            function addEmbedField(name = '', value = '') {
+                const fieldDiv = document.createElement('div');
+                fieldDiv.className = 'dynamic-item grid grid-cols-1 md:grid-cols-11 gap-4 items-center bg-black/20 p-3 rounded-lg border border-white/10';
+                fieldDiv.innerHTML = `
+                    <div class="md:col-span-5">
+                        <input type="text" data-type="field-name" placeholder="Field Name" class="w-full bg-black/30 p-2 rounded-md border border-white/10 focus:outline-none focus:ring-2 focus:ring-purple-400 text-white" value="${name}">
+                    </div>
+                    <div class="md:col-span-5">
+                        <input type="text" data-type="field-value" placeholder="Field Value (Markdown)" class="w-full bg-black/30 p-2 rounded-md border border-white/10 focus:outline-none focus:ring-2 focus:ring-purple-400 text-white" value="${value}">
+                    </div>
+                    <div class="md:col-span-1 flex justify-end">
+                        <button onclick="this.parentElement.parentElement.remove()" class="bg-red-500/80 hover:bg-red-500 text-white font-bold p-2.5 rounded-lg transition duration-200">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                        </button>
+                    </div>
+                `;
+                embedFieldsContainer.appendChild(fieldDiv);
+            }
+
+            function hexToDecimal(hex) {
+                return parseInt(hex.replace(/^#/, ''), 16);
+            }
+
+            function buildPayload() {
+                const payload = {};
+                const content = messageContentInput.value.trim();
+                if (content) payload.content = content;
+
+                const embed = {};
+                if (embedTitleInput.value.trim()) embed.title = embedTitleInput.value.trim();
+                if (embedDescriptionInput.value.trim()) embed.description = embedDescriptionInput.value.trim();
+                embed.color = hexToDecimal(embedColorInput.value);
+                if (embedAuthorNameInput.value.trim()) {
+                    embed.author = { name: embedAuthorNameInput.value.trim(), url: embedAuthorUrlInput.value.trim() || undefined, icon_url: embedAuthorIconInput.value.trim() || undefined };
+                }
+                if (embedImageUrlInput.value.trim()) embed.image = { url: embedImageUrlInput.value.trim() };
+                if (embedThumbnailUrlInput.value.trim()) embed.thumbnail = { url: embedThumbnailUrlInput.value.trim() };
+                if (embedFooterTextInput.value.trim()) {
+                    embed.footer = { text: embedFooterTextInput.value.trim(), icon_url: embedFooterIconInput.value.trim() || undefined };
+                }
+                const fields = Array.from(embedFieldsContainer.querySelectorAll('.dynamic-item')).map(div => ({
+                    name: div.querySelector('[data-type="field-name"]').value.trim(),
+                    value: div.querySelector('[data-type="field-value"]').value.trim(),
+                    inline: false
+                })).filter(f => f.name && f.value);
+                if (fields.length > 0) embed.fields = fields;
+
+                if (Object.keys(embed).length > 1) {
+                    payload.embeds = [embed];
+                }
+
+                if (Object.keys(payload).length === 0) {
+                    showStatus('Cannot send an empty message.', 'error');
+                    return null;
+                }
+                return payload;
+            }
+            
+            function toggleButtons(disabled, button, originalText, spinner = loadingSpinner) {
+                if (disabled) {
+                    button.disabled = true;
+                    button.innerHTML = `${spinner} ${originalText}...`;
+                } else {
+                    button.disabled = false;
+                    button.innerHTML = originalText;
+                }
+            }
+
+            async function sendNewMessage() {
+                const url = webhookUrlInput.value.trim();
+                if (!url) {
+                    showStatus('Please provide a webhook URL.', 'error');
+                    return;
+                }
+                const payload = buildPayload();
+                if (!payload) return;
+
+                toggleButtons(true, sendBtn, 'Sending');
+                showStatus('Sending...', 'loading');
+
+                try {
+                    const response = await fetch(url + '?wait=true', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    const responseData = await response.json();
+                    if (response.ok) {
+                        showStatus(`Success! New Message ID: ${responseData.id}`, 'success');
+                        messageIdInput.value = responseData.id;
+                    } else {
+                        showStatus(`Error: ${response.status} - ${responseData.message || 'Unknown error'}`, 'error');
+                    }
+                } catch (error) {
+                    showStatus('Network error. Check console for details.', 'error');
+                } finally {
+                    toggleButtons(false, sendBtn, 'Send New');
+                }
+            }
+
+            async function updateExistingMessage() {
+                const url = webhookUrlInput.value.trim();
+                const messageId = messageIdInput.value.trim();
+                if (!url || !messageId) {
+                    showStatus('Webhook URL and Message ID are required.', 'error');
+                    return;
+                }
+                const payload = buildPayload();
+                if (!payload) return;
+
+                toggleButtons(true, updateBtn, 'Updating');
+                showStatus('Updating...', 'loading');
+
+                try {
+                    const response = await fetch(`${url}/messages/${messageId}`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (response.ok) {
+                        showStatus('Message updated successfully!', 'success');
+                    } else {
+                        const errorData = await response.json();
+                        showStatus(`Error: ${response.status} - ${errorData.message || 'Unknown error'}`, 'error');
+                    }
+                } catch (error) {
+                    showStatus('Network error. Check console for details.', 'error');
+                } finally {
+                    toggleButtons(false, updateBtn, 'Update Existing');
+                }
+            }
+            
+            function showStatus(message, type) {
+                let icon = '';
+                statusMessage.innerHTML = ''; // Clear previous content
+                statusMessage.className = 'mt-4 text-sm h-5 text-center font-medium flex items-center justify-center gap-2'; // Reset classes
+                
+                switch (type) {
+                    case 'success':
+                        statusMessage.classList.add('text-green-500');
+                        icon = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`;
+                        break;
+                    case 'error':
+                        statusMessage.classList.add('text-red-500');
+                        icon = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`;
+                        break;
+                    case 'loading':
+                        statusMessage.classList.add('text-gray-500');
+                        break;
+                }
+                statusMessage.innerHTML = `${icon}<span>${message}</span>`;
+            }
+        });
+
+        // --- Three.js Background Logic ---
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 1, 1000);
+        const renderer = new THREE.WebGLRenderer({
+            canvas: document.querySelector('#bg-canvas'),
+            alpha: true
+        });
+
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        camera.position.z = 1;
+
+        const comets = [];
+        const cometCount = 150;
+        let viewBounds = {
+            x: (window.innerWidth / window.innerHeight) * 2,
+            y: 2
+        };
+
+        for (let i = 0; i < cometCount; i++) {
+            const geometry = new THREE.BufferGeometry();
+            const vertices = new Float32Array([0, 0, 0, 0, 0, 0]);
+            geometry.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+
+            const material = new THREE.LineBasicMaterial({
+                color: 0xc084fc,
+                linewidth: Math.random() * 2 + 1,
+                transparent: true,
+                opacity: Math.random() * 0.5 + 0.2,
+                blending: THREE.AdditiveBlending,
+            });
+
+            const comet = new THREE.Line(geometry, material);
+            
+            comet.velocity = new THREE.Vector3(
+                (Math.random() - 0.7) * 0.02,
+                (Math.random() - 0.7) * 0.02,
+                0
+            );
+            
+            comet.tailLength = Math.random() * 1.5 + 0.5;
+
+            const resetComet = () => {
+                comet.position.x = (Math.random() - 0.5) * viewBounds.x * 1.5;
+                comet.position.y = (Math.random() - 0.5) * viewBounds.y * 1.5;
+            };
+
+            resetComet();
+            comets.push(comet);
+            scene.add(comet);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            comets.forEach(comet => {
+                comet.position.add(comet.velocity);
+
+                const positions = comet.geometry.attributes.position.array;
+                const tailX = -comet.velocity.x * comet.tailLength * 100;
+                const tailY = -comet.velocity.y * comet.tailLength * 100;
+
+                positions[3] = tailX;
+                positions[4] = tailY;
+                
+                comet.geometry.attributes.position.needsUpdate = true;
+
+                if (comet.position.x < -viewBounds.x || comet.position.x > viewBounds.x || comet.position.y < -viewBounds.y || comet.position.y > viewBounds.y) {
+                    comet.position.x = Math.random() * viewBounds.x - viewBounds.x / 2;
+                    comet.position.y = viewBounds.y * (comet.velocity.y > 0 ? -1 : 1);
+                }
+            });
+
+            renderer.render(scene, camera);
+        }
+
+        animate();
+
+        window.addEventListener('resize', () => {
+            viewBounds = {
+                x: (window.innerWidth / window.innerHeight) * 2,
+                y: 2
+            };
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+        });
+
+    </script>
+</body>
+</html>
